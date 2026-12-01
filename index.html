@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Selfie Kitchen" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>Selfie Kitchen — Tiffin Service Manager</title>
+
+  <!-- Standalone Full-Screen Manifest -->
+  <link id="pwa-manifest" rel="manifest" />
+
+  <!-- Original Modern Font (Plus Jakarta Sans) & Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS for Multi-Sheet .xlsx Excel Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .safe-top { padding-top: max(12px, env(safe-area-inset-top)); }
+    .safe-bottom { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Custom Scrollbar for Calendar */
+    .no-scrollbar::-webkit-scrollbar { height: 6px; }
+    .no-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased select-none">
+
+  <div class="min-h-[100dvh] w-full flex flex-col">
+
+    <!-- Top App Header (Full Width, Clean Brand) -->
+    <header class="sticky top-0 z-40 bg-gradient-to-r from-brand-800 via-brand-700 to-teal-700 text-white shadow-md safe-top px-4 pb-3">
+      <div class="w-full flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-amber-400 text-slate-900 flex items-center justify-center font-extrabold text-lg shadow-sm">
+            🍱
+          </div>
+          <div>
+            <h1 class="text-lg font-extrabold tracking-tight leading-tight">Selfie Kitchen</h1>
+            <p class="text-[11px] text-teal-100 font-medium">Tiffin & Billing Manager</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="syncBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/15 text-teal-50 border border-white/20">
+            ● Offline Saved
+          </span>
+          <button type="button" data-action="toggle-fullscreen" class="text-xs font-bold px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 transition">
+            ⛶
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Full-Screen Content Container -->
+    <main class="flex-1 w-full px-3.5 pt-3.5 pb-24">
+
+      <!-- ==================== TAB 1: CUSTOMERS ==================== -->
+      <section id="tab-customers" class="tab-pane active space-y-3.5">
+        <!-- 6 KPI Cards -->
+        <div id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+
+        <!-- Search & Add Bar -->
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <input type="text" id="searchCust" placeholder="Search name, ID or phone..."
+              class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium shadow-sm focus:outline-none focus:border-brand-600" />
+            <span class="absolute left-3 top-2.5 text-slate-400 text-sm">🔍</span>
+          </div>
+          <button type="button" data-action="open-cust-modal"
+            class="px-4 py-2.5 bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm rounded-xl shadow-sm flex items-center gap-1.5 transition">
+            <span>+ Add</span>
+          </button>
+        </div>
+
+        <!-- Customer Cards List -->
+        <div id="customerList" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 2: DAILY ENTRY ==================== -->
+      <section id="tab-daily" class="tab-pane space-y-3.5">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h2 class="text-base font-extrabold text-slate-800">Daily Tiffin & Dabba Entry</h2>
+            <span class="text-xs font-semibold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg">Morning / Evening</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Date</label>
+              <input type="date" id="logDate" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:border-brand-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Customer</label>
+              <select id="logCust" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:border-brand-600"></select>
+            </div>
+          </div>
+
+          <!-- Steppers -->
+          <div class="divide-y divide-slate-100">
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold text-slate-800">Morning Tiffin Sent</div>
+                <div class="text-[11px] text-slate-400 font-medium">0 = Skip • 1 = Regular • 2+ = Extra</div>
+              </div>
+              <div class="flex items-center gap-3">
+                <button type="button" data-action="step" data-target="mornSent" data-delta="-1" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-extrabold text-lg text-slate-700">−</button>
+                <span id="mornSent" class="w-6 text-center font-extrabold text-base text-brand-800">1</span>
+                <button type="button" data-action="step" data-target="mornSent" data-delta="1" class="w-9 h-9 rounded-xl bg-brand-50 hover:bg-brand-100 font-extrabold text-lg text-brand-700">+</button>
+              </div>
+            </div>
+
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold text-slate-800">Evening Tiffin Sent</div>
+                <div class="text-[11px] text-slate-400 font-medium">0 = Skip • 1 = Regular • 2+ = Extra</div>
+              </div>
+              <div class="flex items-center gap-3">
+                <button type="button" data-action="step" data-target="eveSent" data-delta="-1" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-extrabold text-lg text-slate-700">−</button>
+                <span id="eveSent" class="w-6 text-center font-extrabold text-base text-brand-800">1</span>
+                <button type="button" data-action="step" data-target="eveSent" data-delta="1" class="w-9 h-9 rounded-xl bg-brand-50 hover:bg-brand-100 font-extrabold text-lg text-brand-700">+</button>
+              </div>
+            </div>
+
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold text-slate-800">Empty Dabba Recd (Morning)</div>
+                <div class="text-[11px] text-slate-400 font-medium">Khali tiffin wapas mila</div>
+              </div>
+              <div class="flex items-center gap-3">
+                <button type="button" data-action="step" data-target="mornEmpty" data-delta="-1" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-extrabold text-lg text-slate-700">−</button>
+                <span id="mornEmpty" class="w-6 text-center font-extrabold text-base text-amber-700">1</span>
+                <button type="button" data-action="step" data-target="mornEmpty" data-delta="1" class="w-9 h-9 rounded-xl bg-amber-50 hover:bg-amber-100 font-extrabold text-lg text-amber-700">+</button>
+              </div>
+            </div>
+
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold text-slate-800">Empty Dabba Recd (Evening)</div>
+                <div class="text-[11px] text-slate-400 font-medium">Khali tiffin wapas mila</div>
+              </div>
+              <div class="flex items-center gap-3">
+                <button type="button" data-action="step" data-target="eveEmpty" data-delta="-1" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-extrabold text-lg text-slate-700">−</button>
+                <span id="eveEmpty" class="w-6 text-center font-extrabold text-base text-amber-700">1</span>
+                <button type="button" data-action="step" data-target="eveEmpty" data-delta="1" class="w-9 h-9 rounded-xl bg-amber-50 hover:bg-amber-100 font-extrabold text-lg text-amber-700">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Remarks (Optional)</label>
+            <input type="text" id="logNote" placeholder="e.g., Evening off / Extra sweet" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:border-brand-600" />
+          </div>
+
+          <button type="button" data-action="save-log" class="w-full py-3 bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm rounded-xl shadow-sm transition">
+            ✓ Save Daily Entry
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-2.5">Entries on Selected Date</h3>
+          <div id="dailyLogList" class="divide-y divide-slate-100"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: PAYMENTS ==================== -->
+      <section id="tab-payments" class="tab-pane space-y-3.5">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+          <h2 class="text-base font-extrabold text-slate-800 border-b border-slate-100 pb-2">Record Payment Received</h2>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Date</label>
+              <input type="date" id="payDate" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Customer</label>
+              <select id="payCust" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Amount (₹)</label>
+              <input type="number" id="payAmount" placeholder="2000" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-emerald-700" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Payment Cycle</label>
+              <select id="payCycle" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold">
+                <option value="Lump Sum">Lump Sum</option>
+                <option value="Monthly">Monthly</option>
+                <option value="Weekly">Weekly</option>
+                <option value="Daily">Daily</option>
+                <option value="Advance">Advance</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Mode</label>
+              <select id="payMode" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold">
+                <option value="UPI">UPI / GPay / PhonePe</option>
+                <option value="Cash">Cash</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Notes</label>
+              <input type="text" id="payNote" placeholder="e.g., Dec advance" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium" />
+            </div>
+          </div>
+
+          <button type="button" data-action="save-payment" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-sm transition">
+            💰 Save Payment
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-2">Recent Payment History</h3>
+          <div id="paymentList" class="divide-y divide-slate-100"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: CALENDAR ==================== -->
+      <section id="tab-calendar" class="tab-pane space-y-3.5">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-extrabold text-slate-800">Date-Wise Monthly Calendar</h2>
+            <div class="flex items-center gap-2 text-[11px] font-bold">
+              <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700">Tiffin</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">Paid ₹</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Month</label>
+              <input type="month" id="calMonth" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-500 mb-1">Customer</label>
+              <select id="calCustFilter" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold"></select>
+            </div>
+          </div>
+
+          <div id="calendarContainer" class="w-full overflow-x-auto no-scrollbar border border-slate-200 rounded-xl"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: EXCEL / BACKUP / SYNC ==================== -->
+      <section id="tab-reports" class="tab-pane space-y-3.5">
+        <!-- Brand & UPI Settings -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+          <h2 class="text-base font-extrabold text-slate-800">Selfie Kitchen — Bill & UPI Settings</h2>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Your UPI ID (for WhatsApp Bills)</label>
+            <input type="text" id="setUpi" placeholder="selfiekitchen@upi" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Sweet Greeting Message</label>
+            <textarea id="setGreeting" rows="2" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium"></textarea>
+          </div>
+          <button type="button" data-action="save-settings" class="w-full py-2.5 bg-brand-700 text-white font-bold text-sm rounded-xl">Save Settings</button>
+        </div>
+
+        <!-- 3+ Mobile Live Sync -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-extrabold text-slate-800">3+ Mobile Live Cloud Sync</h2>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-teal-50 text-teal-700">Multi-Device</span>
+          </div>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            Teeno mobiles mein ek hi Firebase URL aur Shop Sync Code daalein taaki live data automatically sync hota rahe.
+          </p>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Firebase Database URL</label>
+            <input type="url" id="syncUrl" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Shop Sync Code</label>
+            <input type="text" id="syncCode" placeholder="e.g., selfiekitchen01" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold" />
+          </div>
+          <div class="flex gap-2">
+            <button type="button" data-action="connect-sync" class="flex-1 py-2.5 bg-brand-700 text-white font-bold text-sm rounded-xl">Connect & Sync</button>
+            <button type="button" data-action="copy-share-code" class="px-3 py-2.5 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl">Copy Code</button>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">Quick Merge Code (From Another Phone)</label>
+            <div class="flex gap-2">
+              <input type="text" id="pasteShareInput" placeholder="Paste code here..." class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+              <button type="button" data-action="import-share-code" class="px-4 py-2 bg-amber-500 text-slate-900 font-bold text-xs rounded-xl">Merge</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Excel & JSON Backup -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-2.5">
+          <h2 class="text-base font-extrabold text-slate-800 mb-1">Excel Report & Backup</h2>
+          <button type="button" data-action="export-excel" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-sm">
+            📊 Download Multi-Sheet Excel (.xlsx)
+          </button>
+          <button type="button" data-action="export-json" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-xl">
+            💾 Download Backup File (.json)
+          </button>
+          <label class="w-full py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-sm rounded-xl flex items-center justify-center cursor-pointer">
+            📂 Restore Backup (.json)
+            <input type="file" id="importJsonFile" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Full Width Fixed) -->
+    <nav class="fixed bottom-0 left-0 right-0 w-full z-40 bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-5 px-1 pt-1.5 safe-bottom shadow-lg">
+      <button type="button" class="nav-btn active flex flex-col items-center justify-center py-1.5 rounded-xl text-brand-700 bg-brand-50 font-bold text-[11px] gap-0.5" data-tab="customers">
+        <span class="text-lg leading-none">👥</span><span>Customers</span>
+      </button>
+      <button type="button" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-semibold text-[11px] gap-0.5" data-tab="daily">
+        <span class="text-lg leading-none">🍱</span><span>Daily Entry</span>
+      </button>
+      <button type="button" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-semibold text-[11px] gap-0.5" data-tab="payments">
+        <span class="text-lg leading-none">💰</span><span>Payments</span>
+      </button>
+      <button type="button" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-semibold text-[11px] gap-0.5" data-tab="calendar">
+        <span class="text-lg leading-none">📅</span><span>Calendar</span>
+      </button>
+      <button type="button" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-semibold text-[11px] gap-0.5" data-tab="reports">
+        <span class="text-lg leading-none">📊</span><span>Excel/Sync</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Add / Edit Customer Modal -->
+  <div id="custModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-4 shadow-xl space-y-3 max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 id="custModalTitle" class="text-base font-extrabold text-slate-800">Add Customer</h3>
+        <button type="button" data-action="close-modals" class="w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
+      </div>
+      <input type="hidden" id="editCustId" />
+      <div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">Customer Name *</label>
+        <input type="text" id="cName" placeholder="Full Name" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold" />
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">Mobile (10 digits) *</label>
+          <input type="tel" id="cMobile" placeholder="9811223344" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">Rate / Tiffin (₹) *</label>
+          <input type="number" id="cRate" value="80" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">Plan Type</label>
+          <select id="cPlan" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold">
+            <option value="Monthly">Monthly</option>
+            <option value="Weekly">Weekly</option>
+            <option value="Daily">Daily</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">Opening Empty Dabbe</label>
+          <input type="number" id="cOpeningEmpty" value="0" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">Address / Area</label>
+        <input type="text" id="cAddress" placeholder="Sector / Block / Flat" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium" />
+      </div>
+      <button type="button" data-action="save-customer" class="w-full py-3 bg-brand-700 text-white font-bold text-sm rounded-xl shadow-sm">
+        Save Customer
+      </button>
+    </div>
+  </div>
+
+  <!-- WhatsApp Bill Preview Modal -->
+  <div id="waModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-4 shadow-xl space-y-3 max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="text-base font-extrabold text-slate-800">WhatsApp Bill Preview</h3>
+        <button type="button" data-action="close-modals" class="w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-500 mb-1">Select Bill Month</label>
+        <input type="month" id="waMonth" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold" />
+      </div>
+      <div id="waMessagePreview" class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-950 whitespace-pre-wrap leading-relaxed font-medium"></div>
+      <div class="space-y-2">
+        <button type="button" data-action="copy-wa-msg" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-xl">
+          📋 Copy Bill Message
+        </button>
+        <a id="waDirectLink" href="#" target="_blank" rel="noopener" class="block text-center w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-sm">
+          💬 Send on WhatsApp
+        </a>
+        <a id="waAppLink" href="#" class="block text-center w-full py-2.5 bg-brand-700 text-white font-bold text-sm rounded-xl">
+          📱 Open WhatsApp App Directly
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "selfie_kitchen_tiffin_db_v1";
+
+      // Standalone Full-Screen Manifest
+      const manifestObj = {
+        name: "Selfie Kitchen — Tiffin Manager",
+        short_name: "Selfie Kitchen",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#f8fafc",
+        theme_color: "#0f766e",
+        icons: [
+          {
+            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%230f766e'/%3E%3Ctext x='96' y='118' font-size='76' font-family='sans-serif' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3ESK%3C/text%3E%3C/svg%3E",
+            sizes: "192x192",
+            type: "image/svg+xml"
+          }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/json" });
+      document.getElementById("pwa-manifest").setAttribute("href", URL.createObjectURL(manifestBlob));
+
+      const todayStr = () => new Date().toISOString().slice(0, 10);
+      const monthStr = () => new Date().toISOString().slice(0, 7);
+
+      const defaultState = {
+        customers: [
+          { id: "C001", name: "Rahul Sharma", mobile: "9811223344", address: "Saket Block-J", plan: "Monthly", rate: 80, openingEmpty: 0 },
+          { id: "C002", name: "Priya Verma", mobile: "9876543210", address: "Malviya Nagar", plan: "Weekly", rate: 85, openingEmpty: 1 }
+        ],
+        logs: [
+          { id: "L1", date: todayStr(), custId: "C001", mornSent: 1, eveSent: 1, mornEmpty: 1, eveEmpty: 1, note: "Regular" }
+        ],
+        payments: [
+          { id: "P1", date: todayStr(), custId: "C001", amount: 2000, cycle: "Lump Sum", mode: "UPI", note: "Advance" }
+        ],
+        settings: {
+          upiId: "selfiekitchen@upi",
+          greeting: "Ghar jaisa swad aur pyaar aapke liye — Selfie Kitchen se judne ke liye dil se shukriya! ❤️",
+          syncUrl: "",
+          syncCode: ""
+        },
+        updatedAt: Date.now()
+      };
+
+      let state = loadState();
+      let activeWaCustId = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(defaultState));
+          const parsed = JSON.parse(raw);
+          return {
+            customers: parsed.customers || [],
+            logs: parsed.logs || [],
+            payments: parsed.payments || [],
+            settings: Object.assign({}, defaultState.settings, parsed.settings || {}),
+            updatedAt: parsed.updatedAt || Date.now()
+          };
+        } catch (e) {
+          return JSON.parse(JSON.stringify(defaultState));
+        }
+      }
+
+      function saveState(pushCloud = true) {
+        state.updatedAt = Date.now();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (pushCloud && state.settings.syncUrl && state.settings.syncCode) {
+          pushToCloud();
+        }
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.add("hidden"), 2400);
+      }
+
+      function toggleFullScreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {
+            showToast("Chrome Menu (⋮) -> Add to Home screen se full-screen install karein");
+          });
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+
+      function getCustomerStats(cust) {
+        const cLogs = state.logs.filter(l => l.custId === cust.id);
+        const cPays = state.payments.filter(p => p.custId === cust.id);
+        const totalSent = cLogs.reduce((s, l) => s + Number(l.mornSent || 0) + Number(l.eveSent || 0), 0);
+        const totalEmptyRecd = cLogs.reduce((s, l) => s + Number(l.mornEmpty || 0) + Number(l.eveEmpty || 0), 0);
+        const pendingEmpty = Number(cust.openingEmpty || 0) + totalSent - totalEmptyRecd;
+        const totalBill = totalSent * Number(cust.rate || 0);
+        const totalPaid = cPays.reduce((s, p) => s + Number(p.amount || 0), 0);
+        const balance = totalBill - totalPaid;
+        return { totalSent, totalEmptyRecd, pendingEmpty, totalBill, totalPaid, balance };
+      }
+
+      function renderAll() {
+        renderCustomers();
+        populateSelects();
+        renderDailyLogs();
+        renderPayments();
+        renderCalendar();
+        loadSettingsUI();
+      }
+
+      function renderCustomers() {
+        const q = (document.getElementById("searchCust").value || "").toLowerCase();
+        let totCust = state.customers.length;
+        let totTif = 0, totEmpty = 0, totBill = 0, totPaid = 0, totDue = 0;
+
+        state.customers.forEach(c => {
+          const st = getCustomerStats(c);
+          totTif += st.totalSent;
+          totEmpty += st.pendingEmpty;
+          totBill += st.totalBill;
+          totPaid += st.totalPaid;
+          if (st.balance > 0) totDue += st.balance;
+        });
+
+        document.getElementById("kpiGrid").innerHTML = `
+          <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Customers</div>
+            <div class="text-xl font-extrabold text-slate-800 mt-0.5">${totCust}</div>
+          </div>
+          <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Tiffins Sent</div>
+            <div class="text-xl font-extrabold text-brand-700 mt-0.5">${totTif}</div>
+          </div>
+          <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Pending Dabbe</div>
+            <div class="text-xl font-extrabold text-amber-600 mt-0.5">${totEmpty}</div>
+          </div>
+          <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Total Billing</div>
+            <div class="text-xl font-extrabold text-slate-800 mt-0.5">₹${totBill}</div>
+          </div>
+          <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Total Received</div>
+            <div class="text-xl font-extrabold text-emerald-600 mt-0.5">₹${totPaid}</div>
+          </div>
+          <div class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Pending Due</div>
+            <div class="text-xl font-extrabold text-rose-600 mt-0.5">₹${totDue}</div>
+          </div>
+        `;
+
+        const filtered = state.customers.filter(c =>
+          c.name.toLowerCase().includes(q) || (c.mobile || "").includes(q) || c.id.toLowerCase().includes(q)
+        );
+
+        const listEl = document.getElementById("customerList");
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-400 border border-slate-200">No customers found. Tap "+ Add" to create one.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(c => {
+          const st = getCustomerStats(c);
+          const badgeCls = st.balance > 0
+            ? "bg-rose-50 text-rose-700 border-rose-200"
+            : (st.balance < 0 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200");
+          const badgeTxt = st.balance > 0 ? `Due ₹${st.balance}` : (st.balance < 0 ? `Adv ₹${Math.abs(st.balance)}` : "Settled");
+
+          return `
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs space-y-2.5">
+              <div class="flex items-start justify-between">
+                <div>
+                  <div class="text-base font-extrabold text-slate-800">${c.name} <span class="text-xs font-semibold text-slate-400">(${c.id})</span></div>
+                  <div class="text-xs font-medium text-slate-500">📞 ${c.mobile} • ${c.plan} @ ₹${c.rate}/tiffin</div>
+                </div>
+                <span class="text-xs font-extrabold px-2.5 py-1 rounded-full border ${badgeCls}">${badgeTxt}</span>
+              </div>
+
+              <div class="grid grid-cols-4 gap-1.5 bg-slate-50 rounded-xl p-2 text-center border border-slate-100">
+                <div>
+                  <span class="block text-[10px] font-bold text-slate-400 uppercase">Sent</span>
+                  <strong class="text-sm font-extrabold text-slate-800">${st.totalSent}</strong>
+                </div>
+                <div>
+                  <span class="block text-[10px] font-bold text-slate-400 uppercase">Dabbe Due</span>
+                  <strong class="text-sm font-extrabold ${st.pendingEmpty > 0 ? 'text-amber-600' : 'text-slate-800'}">${st.pendingEmpty}</strong>
+                </div>
+                <div>
+                  <span class="block text-[10px] font-bold text-slate-400 uppercase">Bill</span>
+                  <strong class="text-sm font-extrabold text-slate-800">₹${st.totalBill}</strong>
+                </div>
+                <div>
+                  <span class="block text-[10px] font-bold text-slate-400 uppercase">Paid</span>
+                  <strong class="text-sm font-extrabold text-emerald-600">₹${st.totalPaid}</strong>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button type="button" data-action="open-wa" data-id="${c.id}" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition">
+                  💬 WhatsApp Bill
+                </button>
+                <button type="button" data-action="edit-cust" data-id="${c.id}" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">
+                  Edit
+                </button>
+                <button type="button" data-action="del-cust" data-id="${c.id}" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs rounded-xl">
+                  Del
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function populateSelects() {
+        const opts = state.customers.map(c => `<option value="${c.id}">${c.id} - ${c.name}</option>`).join("");
+        const logSel = document.getElementById("logCust");
+        const paySel = document.getElementById("payCust");
+        const calSel = document.getElementById("calCustFilter");
+
+        const p1 = logSel.value, p2 = paySel.value, p3 = calSel.value;
+        logSel.innerHTML = opts || `<option value="">Add customer first</option>`;
+        paySel.innerHTML = opts || `<option value="">Add customer first</option>`;
+        calSel.innerHTML = `<option value="ALL">All Customers</option>` + opts;
+
+        if (p1) logSel.value = p1;
+        if (p2) paySel.value = p2;
+        if (p3) calSel.value = p3;
+      }
+
+      function renderDailyLogs() {
+        const d = document.getElementById("logDate").value;
+        const items = state.logs.filter(l => l.date === d);
+        const container = document.getElementById("dailyLogList");
+        if (!items.length) {
+          container.innerHTML = `<div class="py-3 text-xs font-medium text-slate-400">No entries recorded for ${d}.</div>`;
+          return;
+        }
+        container.innerHTML = items.map(l => {
+          const c = state.customers.find(x => x.id === l.custId) || { name: l.custId, rate: 0 };
+          const sent = Number(l.mornSent || 0) + Number(l.eveSent || 0);
+          const recd = Number(l.mornEmpty || 0) + Number(l.eveEmpty || 0);
+          return `
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold text-slate-800">${c.name}</div>
+                <div class="text-xs text-slate-500">Morn: <b>${l.mornSent}</b> | Eve: <b>${l.eveSent}</b> • Empty Recd: <b>${recd}</b> • ₹${sent * c.rate}</div>
+                ${l.note ? `<div class="text-[11px] text-brand-700 font-medium">📝 ${l.note}</div>` : ""}
+              </div>
+              <button type="button" data-action="del-log" data-id="${l.id}" class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs">✕</button>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function renderPayments() {
+        const container = document.getElementById("paymentList");
+        const sorted = [...state.payments].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
+        if (!sorted.length) {
+          container.innerHTML = `<div class="py-3 text-xs font-medium text-slate-400">No payments recorded yet.</div>`;
+          return;
+        }
+        container.innerHTML = sorted.map(p => {
+          const c = state.customers.find(x => x.id === p.custId) || { name: p.custId };
+          return `
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-extrabold text-emerald-700">${c.name} — ₹${p.amount}</div>
+                <div class="text-xs text-slate-500">${p.date} • ${p.cycle} (${p.mode}) ${p.note ? "• " + p.note : ""}</div>
+              </div>
+              <button type="button" data-action="del-pay" data-id="${p.id}" class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs">✕</button>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function renderCalendar() {
+        const ym = document.getElementById("calMonth").value || monthStr();
+        const filterId = document.getElementById("calCustFilter").value || "ALL";
+        const [year, month] = ym.split("-").map(Number);
+        const daysInMonth = new Date(year, month, 0).getDate();
+
+        const custs = filterId === "ALL" ? state.customers : state.customers.filter(c => c.id === filterId);
+        if (!custs.length) {
+          document.getElementById("calendarContainer").innerHTML = `<div class="p-4 text-xs text-slate-400">No customers to display.</div>`;
+          return;
+        }
+
+        let headHtml = `<tr class="bg-brand-800 text-white text-[11px] font-bold">
+          <th class="sticky left-0 z-10 bg-brand-800 px-3 py-2 text-left min-w-[125px]">Customer</th>
+          <th class="px-2 py-2">Type</th>
+          <th class="px-2 py-2">Days</th>
+          <th class="px-2.5 py-2">Total</th>`;
+        for (let d = 1; d <= daysInMonth; d++) {
+          headHtml += `<th class="px-2 py-2 min-w-[34px] border-l border-brand-700">${d}</th>`;
+        }
+        headHtml += `</tr>`;
+
+        let bodyHtml = "";
+        custs.forEach(c => {
+          let tifDays = 0, tifSum = 0, payDays = 0, paySum = 0;
+          let tifCells = "", payCells = "";
+
+          for (let d = 1; d <= daysInMonth; d++) {
+            const ds = `${ym}-${String(d).padStart(2, "0")}`;
+            const dayTif = state.logs
+              .filter(l => l.custId === c.id && l.date === ds)
+              .reduce((s, l) => s + Number(l.mornSent || 0) + Number(l.eveSent || 0), 0);
+            const dayPay = state.payments
+              .filter(p => p.custId === c.id && p.date === ds)
+              .reduce((s, p) => s + Number(p.amount || 0), 0);
+
+            if (dayTif > 0) { tifDays++; tifSum += dayTif; }
+            if (dayPay > 0) { payDays++; paySum += dayPay; }
+
+            tifCells += `<td class="border-l border-t border-slate-200 px-1.5 py-1.5 text-center text-xs ${dayTif > 0 ? 'bg-blue-50 text-blue-700 font-extrabold' : 'text-slate-300'}">${dayTif || "-"}</td>`;
+            payCells += `<td class="border-l border-t border-slate-200 px-1.5 py-1.5 text-center text-[11px] ${dayPay > 0 ? 'bg-emerald-50 text-emerald-700 font-extrabold' : 'text-slate-300'}">${dayPay ? "₹" + dayPay : "-"}</td>`;
+          }
+
+          bodyHtml += `
+            <tr>
+              <td rowspan="2" class="sticky left-0 z-10 bg-slate-50 border-t border-slate-200 px-3 py-2 text-left">
+                <div class="text-xs font-extrabold text-slate-800">${c.name}</div>
+                <div class="text-[10px] font-semibold text-slate-400">${c.id}</div>
+              </td>
+              <td class="border-t border-l border-slate-200 px-2 py-1 text-[11px] font-bold text-slate-600">Tiffins</td>
+              <td class="border-t border-l border-slate-200 px-2 py-1 text-xs font-extrabold text-brand-700">${tifDays}d</td>
+              <td class="border-t border-l border-slate-200 px-2 py-1 text-xs font-extrabold text-slate-800">${tifSum}</td>
+              ${tifCells}
+            </tr>
+            <tr>
+              <td class="border-t border-l border-slate-200 px-2 py-1 text-[11px] font-bold text-slate-600">Paid</td>
+              <td class="border-t border-l border-slate-200 px-2 py-1 text-xs font-extrabold text-emerald-700">${payDays}d</td>
+              <td class="border-t border-l border-slate-200 px-2 py-1 text-xs font-extrabold text-emerald-700">₹${paySum}</td>
+              ${payCells}
+            </tr>
+          `;
+        });
+
+        document.getElementById("calendarContainer").innerHTML = `<table class="w-max min-w-full border-collapse">${headHtml}<tbody>${bodyHtml}</tbody></table>`;
+      }
+
+      function buildWhatsAppBill(custId, ym) {
+        const c = state.customers.find(x => x.id === custId);
+        if (!c) return "";
+        const st = getCustomerStats(c);
+        const mLogs = state.logs
+          .filter(l => l.custId === custId && l.date.startsWith(ym))
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        const monthTiffins = mLogs.reduce((s, l) => s + Number(l.mornSent || 0) + Number(l.eveSent || 0), 0);
+        const monthBill = monthTiffins * Number(c.rate || 0);
+
+        const dateLines = mLogs.length
+          ? mLogs.map(l => `• ${l.date.slice(8, 10)}/${l.date.slice(5, 7)}: Morn ${l.mornSent}, Eve ${l.eveSent}`).join("\n")
+          : "• Is mahine abhi tak koi entry nahi hai";
+
+        const balLine = st.balance > 0
+          ? `*Pending Balance Due: ₹${st.balance}*`
+          : (st.balance < 0 ? `*Advance Balance: ₹${Math.abs(st.balance)}*` : `*Account Settled (₹0 Due)*`);
+
+        return [
+          `🍱 *SELFIE KITCHEN — TIFFIN BILL* 🍱`,
+          `Namaste *${c.name}* Ji,`,
+          `${state.settings.greeting}`,
+          ``,
+          `📅 *Month (${ym}) Summary:*`,
+          `• Tiffins Delivered: ${monthTiffins} (₹${monthBill})`,
+          `• Rate: ₹${c.rate}/tiffin`,
+          ``,
+          `📋 *Date-wise Delivery:*`,
+          dateLines,
+          ``,
+          `💰 *Overall Account:*`,
+          `• Total Bill: ₹${st.totalBill}`,
+          `• Total Paid: ₹${st.totalPaid}`,
+          `• ${balLine}`,
+          `• Empty Tiffins Pending: ${st.pendingEmpty}`,
+          ``,
+          `📲 *UPI ID:* ${state.settings.upiId}`,
+          `Warm regards,`,
+          `*Selfie Kitchen* ❤️`
+        ].join("\n");
+      }
+
+      function openWaModal(custId) {
+        activeWaCustId = custId;
+        const ym = document.getElementById("waMonth").value || monthStr();
+        document.getElementById("waMonth").value = ym;
+        updateWaPreview();
+        document.getElementById("waModal").classList.remove("hidden");
+      }
+
+      function updateWaPreview() {
+        if (!activeWaCustId) return;
+        const c = state.customers.find(x => x.id === activeWaCustId);
+        const ym = document.getElementById("waMonth").value || monthStr();
+        const msg = buildWhatsAppBill(activeWaCustId, ym);
+        document.getElementById("waMessagePreview").textContent = msg;
+
+        const cleanPhone = (c.mobile || "").replace(/\D/g, "");
+        const phoneWithCode = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
+        const encoded = encodeURIComponent(msg);
+
+        document.getElementById("waDirectLink").href = `https://api.whatsapp.com/send?phone=${phoneWithCode}&text=${encoded}`;
+        document.getElementById("waAppLink").href = `whatsapp://send?phone=${phoneWithCode}&text=${encoded}`;
+      }
+
+      function exportExcel() {
+        if (typeof XLSX === "undefined") {
+          showToast("Excel library loading, please wait...");
+          return;
+        }
+        const wb = XLSX.utils.book_new();
+
+        const summaryRows = state.customers.map(c => {
+          const st = getCustomerStats(c);
+          return {
+            "Cust ID": c.id,
+            "Customer Name": c.name,
+            "Mobile": c.mobile,
+            "Plan": c.plan,
+            "Rate (INR)": c.rate,
+            "Total Tiffins Sent": st.totalSent,
+            "Empty Returned": st.totalEmptyRecd,
+            "Pending Empty Boxes": st.pendingEmpty,
+            "Total Bill (INR)": st.totalBill,
+            "Total Paid (INR)": st.totalPaid,
+            "Balance Due/Adv (INR)": st.balance
+          };
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), "Customer_Summary");
+
+        const logRows = state.logs.map(l => {
+          const c = state.customers.find(x => x.id === l.custId) || { name: l.custId, rate: 0 };
+          const tot = Number(l.mornSent || 0) + Number(l.eveSent || 0);
+          return {
+            "Date": l.date,
+            "Cust ID": l.custId,
+            "Customer Name": c.name,
+            "Morning Sent": l.mornSent,
+            "Evening Sent": l.eveSent,
+            "Total Sent": tot,
+            "Empty Recd (Morn)": l.mornEmpty,
+            "Empty Recd (Eve)": l.eveEmpty,
+            "Daily Amount (INR)": tot * c.rate,
+            "Remarks": l.note || ""
+          };
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows), "Daily_Tiffin_Log");
+
+        const payRows = state.payments.map(p => {
+          const c = state.customers.find(x => x.id === p.custId) || { name: p.custId };
+          return {
+            "Date": p.date,
+            "Cust ID": p.custId,
+            "Customer Name": c.name,
+            "Amount (INR)": p.amount,
+            "Cycle": p.cycle,
+            "Mode": p.mode,
+            "Notes": p.note || ""
+          };
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(payRows), "Payment_Ledger");
+
+        XLSX.writeFile(wb, `Selfie_Kitchen_Report_${todayStr()}.xlsx`);
+        showToast("Excel file downloaded!");
+      }
+
+      async function pushToCloud() {
+        const { syncUrl, syncCode } = state.settings;
+        if (!syncUrl || !syncCode) return;
+        const cleanUrl = syncUrl.replace(/\/+$/, "");
+        try {
+          await fetch(`${cleanUrl}/selfie_kitchen/${encodeURIComponent(syncCode)}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(state)
+          });
+          updateSyncBadge(true);
+        } catch (e) {
+          updateSyncBadge(false);
+        }
+      }
+
+      async function pullFromCloud() {
+        const { syncUrl, syncCode } = state.settings;
+        if (!syncUrl || !syncCode) return;
+        const cleanUrl = syncUrl.replace(/\/+$/, "");
+        try {
+          const res = await fetch(`${cleanUrl}/selfie_kitchen/${encodeURIComponent(syncCode)}.json`);
+          const remote = await res.json();
+          if (remote && remote.updatedAt && remote.updatedAt > state.updatedAt) {
+            state = Object.assign({}, state, remote);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            renderAll();
+            showToast("Synced latest data!");
+          } else if (!remote) {
+            await pushToCloud();
+          }
+          updateSyncBadge(true);
+        } catch (e) {
+          updateSyncBadge(false);
+        }
+      }
+
+      function updateSyncBadge(online) {
+        const badge = document.getElementById("syncBadge");
+        if (online) {
+          badge.textContent = "● Live Synced";
+          badge.className = "text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500 text-white shadow-xs";
+        } else {
+          badge.textContent = "● Offline Saved";
+          badge.className = "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/15 text-teal-50 border border-white/20";
+        }
+      }
+
+      function loadSettingsUI() {
+        document.getElementById("setUpi").value = state.settings.upiId || "";
+        document.getElementById("setGreeting").value = state.settings.greeting || "";
+        document.getElementById("syncUrl").value = state.settings.syncUrl || "";
+        document.getElementById("syncCode").value = state.settings.syncCode || "";
+      }
+
+      // Event Delegation
+      document.addEventListener("click", (e) => {
+        const navBtn = e.target.closest(".nav-btn");
+        if (navBtn) {
+          const tab = navBtn.dataset.tab;
+          document.querySelectorAll(".nav-btn").forEach(b => {
+            b.classList.remove("active", "text-brand-700", "bg-brand-50", "font-bold");
+            b.classList.add("text-slate-500", "font-semibold");
+          });
+          document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+          navBtn.classList.add("active", "text-brand-700", "bg-brand-50", "font-bold");
+          navBtn.classList.remove("text-slate-500", "font-semibold");
+          document.getElementById("tab-" + tab).classList.add("active");
+          if (tab === "calendar") renderCalendar();
+          return;
+        }
+
+        const actEl = e.target.closest("[data-action]");
+        if (!actEl) return;
+        const action = actEl.dataset.action;
+
+        if (action === "toggle-fullscreen") {
+          toggleFullScreen();
+        } else if (action === "open-cust-modal") {
+          document.getElementById("editCustId").value = "";
+          document.getElementById("custModalTitle").textContent = "Add New Customer";
+          document.getElementById("cName").value = "";
+          document.getElementById("cMobile").value = "";
+          document.getElementById("cRate").value = "80";
+          document.getElementById("cPlan").value = "Monthly";
+          document.getElementById("cOpeningEmpty").value = "0";
+          document.getElementById("cAddress").value = "";
+          document.getElementById("custModal").classList.remove("hidden");
+        } else if (action === "edit-cust") {
+          const c = state.customers.find(x => x.id === actEl.dataset.id);
+          if (!c) return;
+          document.getElementById("editCustId").value = c.id;
+          document.getElementById("custModalTitle").textContent = "Edit Customer (" + c.id + ")";
+          document.getElementById("cName").value = c.name;
+          document.getElementById("cMobile").value = c.mobile;
+          document.getElementById("cRate").value = c.rate;
+          document.getElementById("cPlan").value = c.plan;
+          document.getElementById("cOpeningEmpty").value = c.openingEmpty || 0;
+          document.getElementById("cAddress").value = c.address || "";
+          document.getElementById("custModal").classList.remove("hidden");
+        } else if (action === "save-customer") {
+          const editId = document.getElementById("editCustId").value;
+          const name = document.getElementById("cName").value.trim();
+          const mobile = document.getElementById("cMobile").value.trim();
+          const rate = Number(document.getElementById("cRate").value || 0);
+          const plan = document.getElementById("cPlan").value;
+          const openingEmpty = Number(document.getElementById("cOpeningEmpty").value || 0);
+          const address = document.getElementById("cAddress").value.trim();
+
+          if (!name || !mobile) {
+            showToast("Please enter name & mobile number");
+            return;
+          }
+
+          if (editId) {
+            const idx = state.customers.findIndex(x => x.id === editId);
+            if (idx > -1) state.customers[idx] = { id: editId, name, mobile, rate, plan, openingEmpty, address };
+          } else {
+            const newId = "C" + String(state.customers.length + 1).padStart(3, "0") + "_" + String(Date.now()).slice(-2);
+            state.customers.push({ id: newId, name, mobile, rate, plan, openingEmpty, address });
+          }
+          saveState();
+          document.getElementById("custModal").classList.add("hidden");
+          renderAll();
+          showToast("Customer saved!");
+        } else if (action === "del-cust") {
+          state.customers = state.customers.filter(c => c.id !== actEl.dataset.id);
+          saveState();
+          renderAll();
+          showToast("Customer removed");
+        } else if (action === "step") {
+          const target = document.getElementById(actEl.dataset.target);
+          const delta = Number(actEl.dataset.delta);
+          target.textContent = Math.max(0, Number(target.textContent || 0) + delta);
+        } else if (action === "save-log") {
+          const date = document.getElementById("logDate").value;
+          const custId = document.getElementById("logCust").value;
+          if (!date || !custId) {
+            showToast("Select date & customer");
+            return;
+          }
+          state.logs.push({
+            id: "L" + Date.now(),
+            date,
+            custId,
+            mornSent: Number(document.getElementById("mornSent").textContent || 0),
+            eveSent: Number(document.getElementById("eveSent").textContent || 0),
+            mornEmpty: Number(document.getElementById("mornEmpty").textContent || 0),
+            eveEmpty: Number(document.getElementById("eveEmpty").textContent || 0),
+            note: document.getElementById("logNote").value.trim()
+          });
+          document.getElementById("logNote").value = "";
+          saveState();
+          renderAll();
+          showToast("Daily entry saved!");
+        } else if (action === "del-log") {
+          state.logs = state.logs.filter(l => l.id !== actEl.dataset.id);
+          saveState();
+          renderAll();
+          showToast("Entry deleted");
+        } else if (action === "save-payment") {
+          const date = document.getElementById("payDate").value;
+          const custId = document.getElementById("payCust").value;
+          const amount = Number(document.getElementById("payAmount").value || 0);
+          if (!date || !custId || amount <= 0) {
+            showToast("Enter valid amount & customer");
+            return;
+          }
+          state.payments.push({
+            id: "P" + Date.now(),
+            date,
+            custId,
+            amount,
+            cycle: document.getElementById("payCycle").value,
+            mode: document.getElementById("payMode").value,
+            note: document.getElementById("payNote").value.trim()
+          });
+          document.getElementById("payAmount").value = "";
+          document.getElementById("payNote").value = "";
+          saveState();
+          renderAll();
+          showToast("Payment recorded!");
+        } else if (action === "del-pay") {
+          state.payments = state.payments.filter(p => p.id !== actEl.dataset.id);
+          saveState();
+          renderAll();
+          showToast("Payment removed");
+        } else if (action === "open-wa") {
+          openWaModal(actEl.dataset.id);
+        } else if (action === "copy-wa-msg") {
+          const txt = document.getElementById("waMessagePreview").textContent;
+          navigator.clipboard.writeText(txt).then(() => showToast("Bill message copied!"));
+        } else if (action === "close-modals") {
+          document.getElementById("custModal").classList.add("hidden");
+          document.getElementById("waModal").classList.add("hidden");
+        } else if (action === "save-settings") {
+          state.settings.upiId = document.getElementById("setUpi").value.trim();
+          state.settings.greeting = document.getElementById("setGreeting").value.trim();
+          saveState();
+          showToast("Settings saved!");
+        } else if (action === "connect-sync") {
+          state.settings.syncUrl = document.getElementById("syncUrl").value.trim();
+          state.settings.syncCode = document.getElementById("syncCode").value.trim();
+          saveState(false);
+          pullFromCloud();
+        } else if (action === "copy-share-code") {
+          const code = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+          navigator.clipboard.writeText(code).then(() => showToast("Share code copied!"));
+        } else if (action === "import-share-code") {
+          try {
+            const raw = document.getElementById("pasteShareInput").value.trim();
+            const imported = JSON.parse(decodeURIComponent(escape(atob(raw))));
+            if (imported && imported.customers) {
+              state = Object.assign({}, state, imported);
+              saveState();
+              renderAll();
+              showToast("Data merged successfully!");
+            }
+          } catch (err) {
+            showToast("Invalid share code");
+          }
+        } else if (action === "export-excel") {
+          exportExcel();
+        } else if (action === "export-json") {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = `Selfie_Kitchen_Backup_${todayStr()}.json`;
+          a.click();
+          showToast("Backup downloaded!");
+        }
+      });
+
+      document.getElementById("searchCust").addEventListener("input", renderCustomers);
+      document.getElementById("logDate").addEventListener("change", renderDailyLogs);
+      document.getElementById("calMonth").addEventListener("change", renderCalendar);
+      document.getElementById("calCustFilter").addEventListener("change", renderCalendar);
+      document.getElementById("waMonth").addEventListener("change", updateWaPreview);
+
+      document.getElementById("importJsonFile").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed && parsed.customers) {
+              state = Object.assign({}, state, parsed);
+              saveState();
+              renderAll();
+              showToast("Backup restored!");
+            }
+          } catch (err) {
+            showToast("Invalid JSON file");
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById("logDate").value = todayStr();
+      document.getElementById("payDate").value = todayStr();
+      document.getElementById("calMonth").value = monthStr();
+      document.getElementById("waMonth").value = monthStr();
+
+      renderAll();
+      if (state.settings.syncUrl && state.settings.syncCode) {
+        pullFromCloud();
+        setInterval(pullFromCloud, 15000);
+      }
+    })();
+  </script>
+</body>
+</html>
